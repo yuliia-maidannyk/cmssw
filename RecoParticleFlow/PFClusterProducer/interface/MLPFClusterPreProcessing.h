@@ -10,7 +10,7 @@ namespace Config
     constexpr int    ROWS          = 361;
     constexpr int    COLS          = 171;
     constexpr int    CROP_SIZE     = 7;
-    constexpr double THRESHOLD     = 0.66;
+    constexpr double THRESHOLD     = 0.23;
     constexpr int    OVERLAP_LIMIT = 7;
     constexpr int    MAX_CLUSTERS  = 20;
 }
@@ -141,6 +141,29 @@ inline std::vector<std::vector<int>> compute_and_cluster_windows(const std::vect
     return clusters;
 }
 
+inline bool anchor_is_local_maximum(Window& anchor)
+// True if none of the 8 crystals around the anchor has more energy than the anchor
+{
+    int center = anchor.X.rows() / 2;
+    for (int r = center - 1; r <= center + 1; ++r)
+        for (int c = center - 1; c <= center + 1; ++c)
+            if (anchor.X(r, c) > anchor.X(center, center))
+                return false;
+    return true;
+}
+
+inline std::vector<std::vector<int>> drop_split_shower_clusters(std::vector<std::vector<int>>& clusters, std::vector<Window>& windows)
+// A group whose anchor is not a local maximum sits on the edge of a shower whose
+// brighter crystal is already in an earlier group. Evaluating it again would
+// predict the same photon twice, so the group is removed.
+{
+    std::vector<std::vector<int>> kept;
+    for (auto& cluster : clusters)
+        if (anchor_is_local_maximum(windows[cluster[0]]))
+            kept.push_back(cluster);
+    return kept;
+}
+
 inline BatchedWindows batch_clusters(
     const EventWindows& event,
     const std::vector<std::vector<int>>& clusters,
@@ -188,6 +211,7 @@ inline ProcessingResult get_model_samples(
     sort_windows_by_energy(windows);
 
     auto clusters = compute_and_cluster_windows(windows.windows, overlap_limit);
+    // clusters = drop_split_shower_clusters(clusters, windows.windows);
 
     // Truncate clusters to max_cluster windows each
     std::vector<std::vector<int>> truncated;

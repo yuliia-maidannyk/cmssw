@@ -26,7 +26,7 @@
 #include "CondFormats/DataRecord/interface/EcalChannelStatusRcd.h"
 
 #include "PhysicsTools/ONNXRuntime/interface/ONNXRuntime.h"
-
+#include <Eigen/Dense>
 #include <vector>
 #include <string>
 
@@ -65,6 +65,18 @@ private:
   edm::ESGetToken<EcalChannelStatus, EcalChannelStatusRcd> ecalStatusToken_;
   edm::EDGetTokenT<reco::PFClusterCollection> eeClusterToken_;
   edm::EDGetTokenT<reco::PFCluster::EEtoPSAssociation> eeToPSToken_;
+
+  // helper functions
+  void killDeadChannels(std::vector<float>&);
+  std::vector<std::vector<float>> get_abs_pos(const int, const int, const std::vector<std::vector<Eigen::MatrixXf>>&);
+  std::vector<std::vector<std::array<float, 2>>> get_rel_pos(const int, const int, const int, const std::vector<std::vector<Eigen::MatrixXf>>&);
+  std::vector<std::vector<Eigen::MatrixXi>> get_channel_status_mask(const int, const std::vector<std::vector<Eigen::MatrixXf>>&);
+  std::vector<std::vector<std::array<float, 2>>> get_hits(const int, const int, const int, const int,
+                                                        std::vector<std::vector<Eigen::MatrixXf>>&,
+                                                        std::vector<std::vector<Eigen::MatrixXi>>&,
+                                                        std::vector<std::vector<Eigen::MatrixXf>>&);
+  std::vector<std::array<float, 2>> get_hit_pos(const int);
+
 };
 
 #endif
