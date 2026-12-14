@@ -47,13 +47,15 @@ private:
   cms::Ort::FloatArrays data_;
   std::unique_ptr<cms::Ort::ONNXRuntime> onnx_;
   
-  int maskedEcalChannelStatusThreshold;
-  int cropSize;
-  int maxClusters;
-  int maxOutputClusters;
-  int overlapLimit;
-  double seedThreshold;
-  double outputThreshold;
+  int maskedEcalChannelStatusThreshold_;
+  int cropSize_;
+  int maxClusters_;
+  int maxOutputClusters_;
+  int overlapLimit_;
+  double seedThreshold_;
+  double outputThreshold_;
+  bool doEnergySharing_;
+  double energyScaling_;
 
   // Flat [iphi * 171 + (ieta + 85)] grid. It is invariant within an
   // EcalChannelStatusRcd IOV, so do not reconstruct it for every event.

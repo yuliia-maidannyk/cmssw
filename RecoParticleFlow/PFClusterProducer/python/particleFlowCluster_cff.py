@@ -135,3 +135,59 @@ def _addProcessPFClusterAlpaka(process):
     process.load("RecoParticleFlow.PFClusterProducer.pfClusterHBHEAlpaka_cff")
 
 modifyConfigurationPFClusterAlpaka_ = alpaka.makeProcessModifier(_addProcessPFClusterAlpaka)
+
+from Configuration.ProcessModifiers.clustex_cff import clustex
+
+# Run CorrectedECALPFClusterProducer to get EE clusters + EEtoPSAssociation
+particleFlowClusterECALForEE = cms.EDProducer("CorrectedECALPFClusterProducer",
+    inputECAL = cms.InputTag("particleFlowClusterECALUncorrected"),
+    inputPS = cms.InputTag("particleFlowClusterPS"),
+    mightGet = cms.optional.untracked.vstring,
+    minimumPSEnergy = cms.double(0),
+    skipPS = cms.bool(False),
+    energyCorrector = cms.PSet(
+        applyCrackCorrections = cms.bool(False),
+        applyMVACorrections = cms.bool(True),
+        autoDetectBunchSpacing = cms.bool(True),
+        bunchSpacing = cms.int32(25),
+        ebSrFlagLabel = cms.InputTag("ecalDigis"),
+        eeSrFlagLabel = cms.InputTag("ecalDigis"),
+        maxPtForMVAEvaluation = cms.double(300.0),
+        recHitsEBLabel = cms.InputTag("ecalRecHit","EcalRecHitsEB"),
+        recHitsEELabel = cms.InputTag("ecalRecHit","EcalRecHitsEE"),
+        setEnergyUncertainty = cms.bool(False),
+        srfAwareCorrection = cms.bool(True)
+    )
+)
+
+_mlPFClusterProducer = cms.EDProducer("MLPFClusterProducer",
+    model_path                  = cms.string("RecoParticleFlow/PFClusterProducer/data/clus_ZEE.onnx"),
+    input_names                 = cms.vstring('inp1', 'inp2', 'inp3', 'inp4', 'inp5', 'inp6'),
+    maskedEcalChannelStatusThreshold = cms.int32(1),
+    EBrechitCollection          = cms.InputTag("particleFlowRecHitECAL"),
+    cropSize                    = cms.int32(7),
+    maxClusters                 = cms.int32(20),
+    maxOutputClusters           = cms.int32(5),
+    overlapLimit                = cms.int32(7),
+    seedThreshold               = cms.double(0.23),
+    outputThreshold             = cms.double(0.35),
+    doEnergySharing             = cms.bool(True),
+    energyScaling               = cms.double(200.0),
+    inputEE                     = cms.InputTag("particleFlowClusterECALForEE"),
+    inputEEtoPSAssoc            = cms.InputTag("particleFlowClusterECALForEE")
+)
+
+# PF clustering only clusters EE: no barrel crystal can seed a PF cluster
+def _removeBarrelSeeds(producer):
+    for detector_thresholds in producer.seedFinder.thresholdsByDetector:
+        if detector_thresholds.detector.value() == "ECAL_BARREL":
+            detector_thresholds.seedingThreshold = 1e9
+clustex.toModify(particleFlowClusterECALUncorrected, _removeBarrelSeeds)
+
+# ML producer takes over the particleFlowClusterECAL label, so every downstream module reads it
+clustex.toReplaceWith(particleFlowClusterECAL, _mlPFClusterProducer)
+
+# Standard EE correction + EE->PS association runs under its own label: it is the input to the ML producer
+_particleFlowClusterECALTask_mlpf = particleFlowClusterECALTask.copy()
+_particleFlowClusterECALTask_mlpf.add(particleFlowClusterECALForEE)
+clustex.toReplaceWith(particleFlowClusterECALTask, _particleFlowClusterECALTask_mlpf)
